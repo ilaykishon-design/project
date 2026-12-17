@@ -1,0 +1,16 @@
+node_modules/
+dist/
+*.log
+
+.env
+.env.*
+
+algorithm_service/venv/
+algorithm_service/models/
+__pycache__/
+
+server/generated/
+client/src/generated/
+
+.vscode/
+.claude/settings.local.json

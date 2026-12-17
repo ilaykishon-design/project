@@ -1,0 +1,243 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id         Int      @id @default(autoincrement())
+  email      String   @unique
+  password   String
+  name       String
+  role       String   @default("USER")
+  tech_level String?
+  active     Boolean  @default(true)
+  created_at DateTime @default(now())
+
+  Maintenance_logs Maintenance_logs[]
+  assigned_alerts  Model_predictions_cache[] @relation("AssignedTo")
+  reviewed_alerts  Model_predictions_cache[] @relation("ReviewedBy")
+  Route_plans      Route_plans[]
+}
+
+model Types {
+  type_id   Int      @id @default(autoincrement())
+  type_name String   @unique
+  Models    Models[]
+}
+
+model Models {
+  model_id     Int      @id @default(autoincrement())
+  type_id      Int
+  type         Types    @relation(fields: [type_id], references: [type_id])
+  model_name   String   @unique
+  manufacturer String?
+  Series       Series[]
+}
+
+model Series {
+  series_id        Int                @id @default(autoincrement())
+  model_id         Int
+  model            Models             @relation(fields: [model_id], references: [model_id])
+  series_code      String
+  Inventory        Inventory[]
+  Maintain_actions Maintain_actions[]
+
+  @@unique([model_id, series_code])
+}
+
+model Bases {
+  base_id       Int         @id @default(autoincrement())
+  base_name     String      @unique
+  location_type String
+  grid_row      Int?
+  grid_col      Int?
+  Inventory     Inventory[]
+}
+
+model Inventory {
+  item_id         Int       @id @default(autoincrement())
+  tail_number     String    @unique
+  serial_number   String    @unique
+  series_id       Int
+  series          Series    @relation(fields: [series_id], references: [series_id])
+  base_id         Int
+  bases           Bases     @relation(fields: [base_id], references: [base_id])
+  manufactured_at DateTime?
+  engine_hours    Decimal   @default(0) @db.Decimal(10, 2)
+  flight_count    Int       @default(0)
+  allowed_hours   Decimal?  @db.Decimal(10, 2)
+  readiness       String    @default("READY")
+  created_at      DateTime  @default(now())
+
+  Components              Components[]
+  Flights                 Flights[]
+  Component_inspections   Component_inspections[]
+  Model_predictions_cache Model_predictions_cache[]
+  Maintenance_logs        Maintenance_logs[]
+  Route_plans             Route_plans[]
+
+  @@index([series_id])
+  @@index([base_id])
+}
+
+model Components {
+  component_id    Int       @id @default(autoincrement())
+  item_id         Int
+  inventory       Inventory @relation(fields: [item_id], references: [item_id], onDelete: Cascade)
+  component_name  String
+  serial_number   String?
+  location        String?
+  installed_at    DateTime?
+  hours_since_new Decimal   @default(0) @db.Decimal(10, 2)
+
+  Component_inspections   Component_inspections[]
+  Model_predictions_cache Model_predictions_cache[]
+  Maintenance_logs        Maintenance_logs[]
+
+  @@index([item_id])
+}
+
+model Component_inspections {
+  inspection_id   Int        @id @default(autoincrement())
+  item_id         Int
+  inventory       Inventory  @relation(fields: [item_id], references: [item_id], onDelete: Cascade)
+  component_id    Int
+  component       Components @relation(fields: [component_id], references: [component_id], onDelete: Cascade)
+  inspected_at    DateTime
+  engine_hours_at Decimal    @db.Decimal(10, 2)
+  wear_percent    Decimal    @db.Decimal(5, 2)
+
+  @@index([component_id, inspected_at])
+}
+
+model Maintain_actions {
+  action_id               Int                       @id @default(autoincrement())
+  series_id               Int
+  series                  Series                    @relation(fields: [series_id], references: [series_id])
+  action_name             String
+  level                   String                    @default("A")
+  interval_months         Int
+  interval_flight_hours   Int
+  Model_predictions_cache Model_predictions_cache[]
+  Maintenance_logs        Maintenance_logs[]
+}
+
+model Flights {
+  flight_id        Int       @id @default(autoincrement())
+  item_id          Int
+  inventory        Inventory @relation(fields: [item_id], references: [item_id], onDelete: Cascade)
+  flight_date      DateTime
+  flight_hours     Decimal   @db.Decimal(6, 2)
+  load_factor      Decimal?  @db.Decimal(4, 2)
+  weather          String?
+  wear_zone_avg    Decimal?  @db.Decimal(4, 2)
+  egt_c            Decimal?  @db.Decimal(6, 1)
+  vibration_ips    Decimal?  @db.Decimal(5, 3)
+  oil_pressure_psi Decimal?  @db.Decimal(5, 1)
+
+  @@index([item_id, flight_date])
+}
+
+model Model_predictions_cache {
+  prediction_id    Int               @id @default(autoincrement())
+  item_id          Int
+  inventory        Inventory         @relation(fields: [item_id], references: [item_id], onDelete: Cascade)
+  component_id     Int?
+  component        Components?       @relation(fields: [component_id], references: [component_id], onDelete: SetNull)
+  action_id        Int?
+  maintain_actions Maintain_actions? @relation(fields: [action_id], references: [action_id])
+
+  anomaly_score Decimal  @db.Decimal(6, 4)
+  is_anomaly    Boolean  @default(false)
+  wear_percent  Decimal? @db.Decimal(5, 2)
+  rul_percent   Decimal? @db.Decimal(5, 2)
+  model_version String?
+  calculated_at DateTime @default(now())
+
+  kind           String
+  severity       String
+  message        String
+  status         String @default("OPEN")
+  assigned_to_id Int?
+  assigned_to    User?  @relation("AssignedTo", fields: [assigned_to_id], references: [id])
+
+  reviewed_by_id   Int?
+  reviewed_by      User?     @relation("ReviewedBy", fields: [reviewed_by_id], references: [id])
+  reviewed_at      DateTime?
+  feedback_correct Boolean?
+  feedback_notes   String?
+
+  Maintenance_logs Maintenance_logs[]
+
+  @@index([item_id, calculated_at])
+  @@index([status])
+}
+
+model Maintenance_logs {
+  log_id          Int                      @id @default(autoincrement())
+  item_id         Int
+  action_id       Int
+  component_id    Int?
+  prediction_id   Int?
+  user_id         Int?
+  level           String                   @default("A")
+  performed_at    DateTime                 @default(now())
+  engine_hours_at Decimal?                 @db.Decimal(10, 2)
+  notes           String?
+  inventory       Inventory                @relation(fields: [item_id], references: [item_id], onDelete: Cascade)
+  action          Maintain_actions         @relation(fields: [action_id], references: [action_id], onDelete: Cascade)
+  component       Components?              @relation(fields: [component_id], references: [component_id], onDelete: SetNull)
+  prediction      Model_predictions_cache? @relation(fields: [prediction_id], references: [prediction_id], onDelete: SetNull)
+  user            User?                    @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([item_id, performed_at])
+}
+
+model Grid_maps {
+  map_id      Int           @id @default(autoincrement())
+  map_name    String
+  rows        Int
+  cols        Int
+  Map_cells   Map_cells[]
+  Route_plans Route_plans[]
+}
+
+model Map_cells {
+  cell_id          Int       @id @default(autoincrement())
+  map_id           Int
+  map              Grid_maps @relation(fields: [map_id], references: [map_id], onDelete: Cascade)
+  row              Int
+  col              Int
+  season           String    @default("ALL")
+  wear_coefficient Decimal   @default(1) @db.Decimal(5, 2)
+  is_no_fly        Boolean   @default(false)
+
+  @@unique([map_id, row, col, season])
+}
+
+model Route_plans {
+  plan_id       Int       @id @default(autoincrement())
+  item_id       Int
+  inventory     Inventory @relation(fields: [item_id], references: [item_id], onDelete: Cascade)
+  user_id       Int
+  user          User      @relation(fields: [user_id], references: [id])
+  map_id        Int
+  map           Grid_maps @relation(fields: [map_id], references: [map_id])
+  algorithm     String    @default("VALUE_ITERATION")
+  start_row     Int
+  start_col     Int
+  dest_row      Int
+  dest_col      Int
+  path          Json
+  expected_wear Decimal   @db.Decimal(6, 2)
+  flight_hours  Decimal   @db.Decimal(6, 2)
+  is_feasible   Boolean
+  reason        String?
+  created_at    DateTime  @default(now())
+
+  @@index([item_id])
+}
