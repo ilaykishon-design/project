@@ -4,8 +4,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import type { User } from "./types/user";
 import type { Role } from "./types/auth";
 import Sign from "./pages/Sign";
-import UserDashboard from "./pages/UserDashboard";
-import AdminDashboard from "./pages/AdminDashboard";
+import Dashboard from "./pages/Dashboard";
 import { UserContext } from "./contexts/UserContext";
 import { getToken, setToken, clearToken } from "./lib/auth";
 
@@ -77,8 +76,8 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/" element={user ? <Navigate to={homeFor(user.role)} replace /> : <Sign />} />
-          <Route path="/admin" element={guard('ADMIN', <AdminDashboard />)} />
-          <Route path="/user" element={guard('USER', <UserDashboard />)} />
+          <Route path="/admin" element={guard('ADMIN', <Dashboard />)} />
+          <Route path="/user" element={guard('USER', <Dashboard />)} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

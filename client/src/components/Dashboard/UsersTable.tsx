@@ -1,4 +1,5 @@
 import Card from './Card';
+import Badge from './Badge';
 import { useFleet } from '../../contexts/FleetContext';
 import type { Role } from '../../types/auth';
 
@@ -33,10 +34,7 @@ export default function UsersTable() {
                                 </td>
                                 <td className="py-2.5 pr-4 text-gray-700">{u.role === 'USER' && u.techLevel ? `Level ${u.techLevel}` : '—'}</td>
                                 <td className="py-2.5 pr-4">
-                                    <div className="inline-flex items-center gap-1.5 text-xs text-gray-700">
-                                        <div className={`w-1.5 h-1.5 rounded-full ${u.active ? 'bg-green-500' : 'bg-gray-300'}`} />
-                                        <p>{u.active ? 'Active' : 'Disabled'}</p>
-                                    </div>
+                                    <Badge value={u.active ? 'ACTIVE' : 'DISABLED'} />
                                 </td>
                                 <td className="py-2.5 text-right">
                                     <button onClick={() => updateUser(u, { active: !u.active })}

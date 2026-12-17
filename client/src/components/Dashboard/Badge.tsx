@@ -1,7 +1,6 @@
-import type { AlertStatus, Readiness, Severity } from '../../types/fleet';
-import type { BadgeProps } from '../../types/dashboard';
+import type { BadgeProps, BadgeValue } from '../../types/dashboard';
 
-const dots: Record<Readiness | Severity | AlertStatus, string> = {
+const dots: Record<BadgeValue, string> = {
     READY: 'bg-green-500',
     LIMITED: 'bg-amber-500',
     GROUNDED: 'bg-red-500',
@@ -13,6 +12,8 @@ const dots: Record<Readiness | Severity | AlertStatus, string> = {
     IN_PROGRESS: 'bg-violet-500',
     RESOLVED: 'bg-green-500',
     DISMISSED: 'bg-gray-300',
+    ACTIVE: 'bg-green-500',
+    DISABLED: 'bg-gray-300',
 };
 
 export default function Badge({ value }: BadgeProps) {

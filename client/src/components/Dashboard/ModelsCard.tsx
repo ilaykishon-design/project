@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import Card from './Card';
+import IconButton from './IconButton';
 import { useFleet } from '../../contexts/FleetContext';
 
 const inputClass = 'min-w-0 flex-1 px-3 py-1.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:border-blue-500';
@@ -31,11 +32,9 @@ export default function ModelsCard() {
                                 <p className="text-sm">{m.name}</p>
                                 <p className="text-xs text-gray-500">{m.manufacturer} · {m.type}</p>
                             </div>
-                            <button disabled={inUse} title={inUse ? 'Model is in use by aircraft' : 'Delete model'}
-                                onClick={() => deleteModel(m)}
-                                className="p-1.5 rounded text-gray-400 hover:text-red-600 disabled:opacity-30 disabled:hover:text-gray-400 disabled:cursor-not-allowed cursor-pointer">
+                            <IconButton label={inUse ? 'Model is in use by aircraft' : 'Delete model'} danger disabled={inUse} onClick={() => deleteModel(m)}>
                                 <Trash2 size={16} />
-                            </button>
+                            </IconButton>
                         </li>
                     );
                 })}

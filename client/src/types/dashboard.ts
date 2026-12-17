@@ -42,8 +42,10 @@ export type StatCardProps = {
     tone?: Tone;
 };
 
+export type BadgeValue = Readiness | Severity | AlertStatus | 'ACTIVE' | 'DISABLED';
+
 export type BadgeProps = {
-    value: Readiness | Severity | AlertStatus;
+    value: BadgeValue;
 };
 
 export type WearBarProps = {
@@ -54,6 +56,7 @@ export type IconButtonProps = {
     label: string;
     onClick: () => void;
     danger?: boolean;
+    disabled?: boolean;
     children: ReactNode;
 };
 
