@@ -10,7 +10,7 @@ export type AuthUser = {
     tech_level: string | null;
 };
 
-export const JWT_SECRET = process.env.JWT_SECRET || '123';
+export const JWT_SECRET = process.env.JWT_SECRET ?? '';
 
 export async function authenticate(prisma: PrismaService, header: string | undefined): Promise<AuthUser> {
     if (!header || !header.startsWith('Bearer ')) throw new UnauthorizedException();
