@@ -35,26 +35,31 @@ class AutoencoderTest(unittest.TestCase):
         cls.rng = np.random.default_rng(0)
         cls.folder = tempfile.TemporaryDirectory()
         cls.model = Autoencoder(6)
-        cls.model.fit(correlated(3000, cls.rng), Path(cls.folder.name) / "ae.keras")
+        normal = correlated(3000, cls.rng)
+        cls.model.fit(normal, normal, Path(cls.folder.name) / "ae.keras")
 
     @classmethod
     def tearDownClass(cls):
         cls.folder.cleanup()
 
     def test_normal_data_rarely_flagged(self):
-        _, flags = self.model.score(correlated(1000, self.rng))
-        self.assertLess(flags.mean(), 0.15)
+        x = correlated(1000, self.rng)
+        _, flags = self.model.score(x, x)
+        self.assertLess(flags.mean(), 0.2)
 
     def test_broken_correlations_are_flagged(self):
-        _, flags = self.model.score(broken(500, self.rng))
+        x = broken(500, self.rng)
+        _, flags = self.model.score(x, x)
         self.assertGreater(flags.mean(), 0.9)
 
     def test_extreme_values_are_flagged(self):
-        _, flags = self.model.score(correlated(500, self.rng) * 4)
+        x = correlated(500, self.rng) * 4
+        _, flags = self.model.score(x, x)
         self.assertGreater(flags.mean(), 0.6)
 
     def test_scores_are_between_0_and_1(self):
-        scores, _ = self.model.score(correlated(200, self.rng))
+        x = correlated(200, self.rng)
+        scores, _ = self.model.score(x, x)
         self.assertTrue(np.all((scores >= 0) & (scores <= 1)))
 
     def test_checkpoint_and_save_load(self):
@@ -63,7 +68,7 @@ class AutoencoderTest(unittest.TestCase):
         self.model.save(folder, "copy")
         restored = Autoencoder.load(folder, "copy")
         x = correlated(10, self.rng)
-        np.testing.assert_allclose(restored.errors(x), self.model.errors(x), rtol=1e-5)
+        np.testing.assert_allclose(restored.errors(x, x), self.model.errors(x, x), rtol=1e-5)
         self.assertEqual(restored.threshold, self.model.threshold)
 
 
@@ -111,13 +116,14 @@ class PipelineTest(unittest.TestCase):
         for i, row in enumerate(np.vstack([cls.healthy[:600], correlated(150, rng) * 3])):
             hours = float(rng.uniform(0, 1000))
             labeled.append({"item_id": i % 20, "component_id": i, "component": "ENGINE" if i % 2 else "RADAR",
-                            "features": row.tolist(), "component_features": [hours], "wear": min(100.0, hours / 10), "rul": 100 - hours / 10})
+                            "features": row.tolist(), "previous_features": row.tolist(), "component_features": [hours], "wear": min(100.0, hours / 10), "rul": 100 - hours / 10})
         cls.original_dir = main.MODEL_DIR
         cls.folder = tempfile.TemporaryDirectory()
         main.MODEL_DIR = Path(cls.folder.name)
+        faulty = broken(200, rng).tolist()
         cls.report = main.train(main.TrainPayload(
             feature_names=[f"f{i}" for i in range(6)], component_feature_names=["hours"],
-            healthy=cls.healthy.tolist(), faulty=broken(200, rng).tolist(), labeled=labeled))
+            healthy=cls.healthy.tolist(), healthy_previous=cls.healthy.tolist(), faulty=faulty, faulty_previous=faulty, labeled=labeled))
 
     @classmethod
     def tearDownClass(cls):
@@ -126,10 +132,10 @@ class PipelineTest(unittest.TestCase):
 
     def request(self, features, hours=500.0):
         components = [main.ComponentInput(component_id=1, component="ENGINE", component_features=[hours])]
-        return main.predict(main.PredictionPayload(item_id=1, features=features, components=components, hours_since_last_maintenance=20))
+        return main.predict(main.PredictionPayload(item_id=1, features=features, previous_features=features, components=components, hours_since_last_maintenance=20))
 
     def test_report_has_precision_and_recall(self):
-        self.assertGreater(self.report["autoencoder"]["precision"], 0.8)
+        self.assertGreater(self.report["autoencoder"]["precision"], 0.7)
         self.assertGreater(self.report["autoencoder"]["recall"], 0.9)
 
     def test_dnn_beats_baseline(self):

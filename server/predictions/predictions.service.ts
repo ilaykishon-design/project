@@ -1,7 +1,7 @@
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException, OnApplicationBootstrap, ServiceUnavailableException } from '@nestjs/common';
 import axios from 'axios';
 import { PrismaService } from '../prisma/prisma.service';
-import { buildLabeled, buildWindows, componentSampleAt, COMPONENT_FEATURE_NAMES, featuresAt, FEATURE_NAMES, type ComponentRow, type FlightRow, type InspectionRow, type ItemRow, type LogRow } from './features';
+import { buildLabeled, buildWindows, componentSampleAt, COMPONENT_FEATURE_NAMES, featuresAt, FEATURE_NAMES, previousFeaturesAt, type ComponentRow, type FlightRow, type InspectionRow, type ItemRow, type LogRow } from './features';
 
 const ALGORITHM_URL = process.env.ALGORITHM_URL || 'http://127.0.0.1:8000';
 
@@ -83,12 +83,12 @@ export class PredictionsService implements OnApplicationBootstrap {
 
     async trainModel() {
         const [{ items, components, flights, logs }, inspections] = await Promise.all([this.loadHistory(), this.loadInspections()]);
-        const { healthy, faulty } = buildWindows(flights, logs, inspections);
+        const { healthy, healthyPrevious, faulty, faultyPrevious } = buildWindows(flights, logs, inspections);
         const labeled = buildLabeled(items, components, flights, logs, inspections);
         if (healthy.length < 50 || labeled.length < 50) throw new BadRequestException('Not enough history to train the models');
 
         try {
-            const { data } = await axios.post(`${ALGORITHM_URL}/train`, { feature_names: FEATURE_NAMES, component_feature_names: COMPONENT_FEATURE_NAMES, healthy, faulty, labeled });
+            const { data } = await axios.post(`${ALGORITHM_URL}/train`, { feature_names: FEATURE_NAMES, component_feature_names: COMPONENT_FEATURE_NAMES, healthy, healthy_previous: healthyPrevious, faulty, faulty_previous: faultyPrevious, labeled });
             this.logger.log(`Models trained: ${JSON.stringify(data)}`);
             return data;
         } catch {
@@ -126,6 +126,7 @@ export class PredictionsService implements OnApplicationBootstrap {
         const result = await this.callPredict({
             item_id: itemId,
             features,
+            previous_features: previousFeaturesAt(now, flights, logs),
             components: components.map((c) => componentSampleAt(now, items[0], c, flights, logs)),
             hours_since_last_maintenance: features[0],
             maintenance_thresholds: actions.map((a) => ({

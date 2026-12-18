@@ -50,6 +50,7 @@ export type ComponentSample = {
     component_id: number;
     component: string;
     features: number[];
+    previous_features: number[];
     component_features: number[];
 };
 
@@ -78,6 +79,7 @@ const DAY = 86_400_000;
 const WINDOW = 30 * DAY;
 const FAULT_LEAD = 20 * DAY;
 const RECENT_FLIGHTS = 5;
+const PREVIOUS_WINDOW = 15 * DAY;
 
 function groupBy<T>(rows: T[], key: (row: T) => number) {
     const groups = new Map<number, T[]>();
@@ -130,12 +132,18 @@ function maxRecentWear(t: number, inspections: InspectionRow[]) {
     return Math.max(0, ...recent.map((i) => i.wear_percent));
 }
 
+export function previousFeaturesAt(at: Date, flights: FlightRow[], logs: LogRow[]) {
+    return featuresAt(new Date(at.getTime() - PREVIOUS_WINDOW), flights, logs);
+}
+
 export function buildWindows(flights: FlightRow[], logs: LogRow[], inspections: InspectionRow[], stepDays = 15) {
     const flightsByItem = groupBy(flights, (f) => f.item_id);
     const logsByItem = groupBy(logs, (l) => l.item_id);
     const inspectionsByItem = groupBy(inspections, (i) => i.item_id);
     const healthy: number[][] = [];
+    const healthyPrevious: number[][] = [];
     const faulty: number[][] = [];
+    const faultyPrevious: number[][] = [];
 
     for (const [itemId, itemFlights] of flightsByItem) {
         const itemLogs = logsByItem.get(itemId) ?? [];
@@ -145,12 +153,22 @@ export function buildWindows(flights: FlightRow[], logs: LogRow[], inspections: 
         const last = Math.max(...itemFlights.map((f) => f.flight_date.getTime()));
 
         for (let t = first; t <= last; t += stepDays * DAY) {
-            if (faults.some((d) => d > t && d <= t + FAULT_LEAD)) faulty.push(featuresAt(new Date(t), itemFlights, itemLogs));
-            else if (!faults.some((d) => d > t - WINDOW && d <= t + WINDOW) && maxRecentWear(t, itemInspections) < HEALTHY_MAX_WEAR) healthy.push(featuresAt(new Date(t), itemFlights, itemLogs));
+            const current = featuresAt(new Date(t), itemFlights, itemLogs);
+            const previous = previousFeaturesAt(new Date(t), itemFlights, itemLogs);
+            const beforeFault = faults.some((d) => d > t && d <= t + FAULT_LEAD);
+            const nearFault = faults.some((d) => d > t - WINDOW && d <= t + WINDOW);
+
+            if (beforeFault) {
+                faulty.push(current);
+                faultyPrevious.push(previous);
+            } else if (!nearFault && maxRecentWear(t, itemInspections) < HEALTHY_MAX_WEAR) {
+                healthy.push(current);
+                healthyPrevious.push(previous);
+            }
         }
     }
 
-    return { healthy, faulty };
+    return { healthy, healthyPrevious, faulty, faultyPrevious };
 }
 
 const MIN_WEAR_RATE = 0.005;
@@ -209,6 +227,7 @@ export function componentSampleAt(at: Date, item: ItemRow, component: ComponentR
         component_id: component.component_id,
         component: component.component_name,
         features: featuresAt(at, flights, logs),
+        previous_features: previousFeaturesAt(at, flights, logs),
         component_features: [
             engineHours,
             item.allowed_hours ? engineHours / item.allowed_hours : 0,
