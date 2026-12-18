@@ -14,7 +14,6 @@ from dnn import WearDNN
 
 MODEL_DIR = Path(__file__).with_name("models")
 VERSION = "ae-dnn-keras-v1"
-SEVERITY = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
 
 app = FastAPI()
 state = {}
@@ -158,14 +157,11 @@ def predict(data: PredictionPayload):
         wear, rul = state["dnn"].predict_wear_rul(dnn_frame([score] * n, [data.features] * n, data.components))
         worst = int(np.argmax(wear))
         for i, c in enumerate(data.components):
-            level = severity(wear[i], rul[i])
-            if i == worst:
-                level = SEVERITY[max(SEVERITY.index(level), SEVERITY.index("HIGH"))]
             components.append({"component_id": c.component_id, "wear_percent": round(float(wear[i]), 2), "rul_percent": round(float(rul[i]), 2)})
             alerts.append({
                 **base, **components[-1], "action_id": None,
                 "kind": "ANOMALY" if i == worst else "WEAR",
-                "severity": level,
+                "severity": severity(wear[i], rul[i]),
                 "message": f"Abnormal usage pattern. {c.component}: predicted wear {wear[i]:.0f}%, remaining useful life {rul[i]:.0f}%",
             })
     else:

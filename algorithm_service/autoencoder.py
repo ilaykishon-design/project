@@ -19,7 +19,7 @@ class Autoencoder(KerasModel):
         ])
         self.model.compile(optimizer="adam", loss="mse")
 
-    def fit(self, x, checkpoint_path, quantile=0.99):
+    def fit(self, x, checkpoint_path, quantile=0.90):
         x = self.scaler.fit_transform(x)
         train, val = train_test_split(x, test_size=0.2, random_state=0)
         self.model.fit(
