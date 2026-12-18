@@ -8,9 +8,9 @@ const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
 const PASSWORD_HASH = '$2b$10$3.xc2vXXqivgV.kfCEQ26exuABuM2nuItB4bhRqSlWdbLgM2pzFlC';
-const AIRCRAFT_COUNT = 140;
-const SIM_DAYS = 730;
-const INSPECT_EVERY = 30;
+const AIRCRAFT_COUNT = 500;
+const SIM_DAYS = 1095;
+const INSPECT_EVERY = 15;
 const GRID = 20;
 const DAY_MS = 86_400_000;
 const END = new Date(Date.UTC(2026, 11, 15));
@@ -93,10 +93,10 @@ function sensorReadings(comps: SensorState[], base: { egt: number; vib: number; 
 
 type FamilyName = 'Fighter' | 'Attack Helicopter' | 'Utility Helicopter' | 'Transport';
 const FAMILY_PROFILE: Record<FamilyName, { pFly: number; hours: [number, number]; load: number; prefix: number; sensor: { egt: number; vib: number; oil: number } }> = {
-    Fighter: { pFly: 0.32, hours: [0.8, 3.5], load: 0.65, prefix: 100, sensor: { egt: 640, vib: 0.3, oil: 58 } },
-    'Attack Helicopter': { pFly: 0.38, hours: [1, 3.8], load: 0.55, prefix: 700, sensor: { egt: 560, vib: 0.55, oil: 72 } },
-    'Utility Helicopter': { pFly: 0.4, hours: [1, 4.5], load: 0.5, prefix: 500, sensor: { egt: 540, vib: 0.5, oil: 70 } },
-    Transport: { pFly: 0.28, hours: [2, 9], load: 0.5, prefix: 300, sensor: { egt: 600, vib: 0.25, oil: 64 } },
+    Fighter: { pFly: 0.32, hours: [0.8, 3.5], load: 0.65, prefix: 1000, sensor: { egt: 640, vib: 0.3, oil: 58 } },
+    'Attack Helicopter': { pFly: 0.38, hours: [1, 3.8], load: 0.55, prefix: 7000, sensor: { egt: 560, vib: 0.55, oil: 72 } },
+    'Utility Helicopter': { pFly: 0.4, hours: [1, 4.5], load: 0.5, prefix: 5000, sensor: { egt: 540, vib: 0.5, oil: 70 } },
+    Transport: { pFly: 0.28, hours: [2, 9], load: 0.5, prefix: 3000, sensor: { egt: 600, vib: 0.25, oil: 64 } },
 };
 
 type ModelDef = {
