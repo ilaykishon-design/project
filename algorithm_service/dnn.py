@@ -12,8 +12,11 @@ class WearDNN(KerasModel):
         self.model = Sequential([
             Input((n_features,)),
             layers.Dense(32, activation="relu"),
+            layers.Dropout(0.1),
             layers.Dense(16, activation="relu"),
+            layers.Dropout(0.1),
             layers.Dense(8, activation="relu"),
+            layers.Dropout(0.1),
             layers.Dense(2),
         ])
         self.model.compile(optimizer="adam", loss="mse")
