@@ -122,21 +122,31 @@ export function featuresAt(at: Date, flights: FlightRow[], logs: LogRow[]) {
     ];
 }
 
-export function buildWindows(flights: FlightRow[], logs: LogRow[], stepDays = 15) {
+const HEALTHY_MAX_WEAR = 60;
+const WEAR_LOOKBACK = 120 * DAY;
+
+function maxRecentWear(t: number, inspections: InspectionRow[]) {
+    const recent = inspections.filter((i) => i.inspected_at.getTime() <= t && i.inspected_at.getTime() > t - WEAR_LOOKBACK);
+    return Math.max(0, ...recent.map((i) => i.wear_percent));
+}
+
+export function buildWindows(flights: FlightRow[], logs: LogRow[], inspections: InspectionRow[], stepDays = 15) {
     const flightsByItem = groupBy(flights, (f) => f.item_id);
     const logsByItem = groupBy(logs, (l) => l.item_id);
+    const inspectionsByItem = groupBy(inspections, (i) => i.item_id);
     const healthy: number[][] = [];
     const faulty: number[][] = [];
 
     for (const [itemId, itemFlights] of flightsByItem) {
         const itemLogs = logsByItem.get(itemId) ?? [];
+        const itemInspections = inspectionsByItem.get(itemId) ?? [];
         const faults = itemLogs.filter((l) => l.corrective).map((l) => l.performed_at.getTime());
         const first = Math.min(...itemFlights.map((f) => f.flight_date.getTime())) + 2 * WINDOW;
         const last = Math.max(...itemFlights.map((f) => f.flight_date.getTime()));
 
         for (let t = first; t <= last; t += stepDays * DAY) {
             if (faults.some((d) => d > t && d <= t + FAULT_LEAD)) faulty.push(featuresAt(new Date(t), itemFlights, itemLogs));
-            else if (!faults.some((d) => d > t - WINDOW && d <= t + WINDOW)) healthy.push(featuresAt(new Date(t), itemFlights, itemLogs));
+            else if (!faults.some((d) => d > t - WINDOW && d <= t + WINDOW) && maxRecentWear(t, itemInspections) < HEALTHY_MAX_WEAR) healthy.push(featuresAt(new Date(t), itemFlights, itemLogs));
         }
     }
 

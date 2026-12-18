@@ -83,7 +83,7 @@ export class PredictionsService implements OnApplicationBootstrap {
 
     async trainModel() {
         const [{ items, components, flights, logs }, inspections] = await Promise.all([this.loadHistory(), this.loadInspections()]);
-        const { healthy, faulty } = buildWindows(flights, logs);
+        const { healthy, faulty } = buildWindows(flights, logs, inspections);
         const labeled = buildLabeled(items, components, flights, logs, inspections);
         if (healthy.length < 50 || labeled.length < 50) throw new BadRequestException('Not enough history to train the models');
 

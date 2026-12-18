@@ -13,7 +13,7 @@ class Autoencoder(KerasModel):
         self.model = Sequential([
             Input((n_features,)),
             layers.Dense(12, activation="relu"),
-            layers.Dense(3, activation="relu"),
+            layers.Dense(6, activation="relu"),
             layers.Dense(12, activation="relu"),
             layers.Dense(n_features),
         ])
